@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/xml/file_paths.xml: katalog, do ktorego aparat zapisuje zdjecie -->
-<paths>
-    <cache-path name="cache" path="." />
-</paths>
