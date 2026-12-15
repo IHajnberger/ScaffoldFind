@@ -28,7 +28,7 @@ go podczas budowania do instalacji pakietów (`buildPython`).
 
 1. Sklonuj repozytorium i otwórz folder aplikacji w Android Studio (**File → Open**).
 2. Jeśli Android Studio zgłosi brak SDK, wskaż jego ścieżkę. Plik `local.properties` utworzy się
-   automatycznie i nie powinien trafiać do repozytorium.
+   automatycznie.
 3. Poczekaj na synchronizację Gradle (**Sync Project with Gradle Files**). Za pierwszym razem
    Chaquopy pobiera Pythona i pakiety (`numpy`, `opencv-python`), więc może to potrwać kilka minut.
 4. Podłącz telefon z Androidem (włączone debugowanie USB) albo uruchom emulator z architekturą
