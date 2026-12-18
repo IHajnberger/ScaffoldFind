@@ -1,6 +1,46 @@
 # ScaffoldFind
-## Uruchomienie aplikacji (Android)
 
+## Running the analysis on a folder (PC)
+
+Requirements: Python 3.9 and the packages from `requirements.txt`:
+
+```
+pip install -r requirements.txt
+```
+
+Analyse all images in a folder:
+
+```
+python analizuj_folder.py --wejscie photos/ --wyjscie results/
+```
+
+For every input image a separate result is written:
+
+```
+photos/building01.jpg  →  results/building01.json   (detection + inspection result)
+                          results/building01.jpg    (image with the result drawn)
+```
+
+plus `results/podsumowanie.csv` with one row per image. Options: `--tryb zgodny` (inspection in
+compatible mode instead of the default strict mode), `--bez-obrazow` (JSON files only).
+
+### JSON format
+
+All coordinates are in pixels of the input image (after EXIF orientation).
+
+| Field | Meaning |
+|---|---|
+| `zdjecie`, `rozmiar`, `obrot` | file name, `[width, height]`, rotation applied for a sideways photo (0/90/270) |
+| `wersja_modelu`, `tryb_inspekcji` | model version and inspection mode |
+| `struktura` | `true` if the scaffold structure was found (otherwise inspection is not performed) |
+| `liczba_poziomow` | number of detected levels (decks) |
+| `wezly` | joints: `x`, `y`, `zaobserwowany` (true = visible contact, false = inferred) |
+| `slupki`, `barierki`, `pomosty` | standards, guardrails, decks as segments `[x1, y1, x2, y2]` |
+| `inspekcja.braki` | missing elements: `typ` (`BRAK BARIERKI` / `BRAK DESKI OCHRONNEJ`), `rzad` (`glowna` / `posrednia`), `poziom`, `przeslo` (numbered from the bottom / left), `linia`, `w_bloku` |
+| `czas_s` | analysis time in seconds |
+
+## Uruchomienie aplikacji (Android)
+   
 Aplikacja ScaffoldFind uruchamia kod detekcji i inspekcji w Pythonie bezpośrednio na telefonie,
 za pomocą wtyczki [Chaquopy](https://chaquo.com/chaquopy/). Nie potrzebuje serwera ani internetu.
 
@@ -49,7 +89,7 @@ Kod Pythona znajduje się w `app/src/main/python/`:
 | `Dependency ... requires compileSdk 37` / `requires AGP 9.1` | Biblioteka AndroidX została zaktualizowana. Cofnij `coreKtx` do `1.17.0` (oraz ewentualnie activity / lifecycle / Compose BOM do wersji sprzed aktualizacji). |
 | `Inconsistent JVM-target compatibility (11) and (21)` | W `app/build.gradle.kts` ustaw `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_11) } }`, tak samo jak `compileOptions` w bloku `android`. |
 | Chaquopy nie znajduje Pythona | Zainstaluj Python 3.9 i dodaj go do `PATH` albo wskaż go w `chaquopy { defaultConfig { buildPython("ścieżka/do/python3.9") } }`. |
-
+   
 ## Method
 
 The system has two parts: a **classical detection model** (no neural networks, no training data)
