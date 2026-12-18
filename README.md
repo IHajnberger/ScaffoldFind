@@ -77,8 +77,10 @@ the image.
    which suppresses coloured walls, sky and vegetation (galvanised pipes have no colour):
    $$L_{ach} = L \cdot \max\left(0,\ 1 - \frac{C}{18}\right)$$
    Lightness is denoised (non-local means) and locally contrast-normalised:
-   $$d = L - G_\sigma * L, \qquad \sigma_d = \sqrt{G_\sigma * d^2}, \qquad
-     \hat{L} = \frac{d}{\max\left(\sigma_d,\ 0.35\,\operatorname{median}(\sigma_d)\right)}$$
+  ```math
+   d = L - G_\sigma \ast L, \qquad \sigma_d = \sqrt{G_\sigma \ast d^2}, \qquad
+   \hat{L} = \frac{d}{\max\left(\sigma_d,\ 0.35\,\mathrm{median}(\sigma_d)\right)}
+   ```
 
 3. **Oriented ridge filters and segment extraction.** Elongated line templates are applied at
    orientations 76°–104° (vertical response $R_V$) and −10°–10° (horizontal response $R_H$),
@@ -98,8 +100,12 @@ the image.
    only if they have the pipe colour, span at least 0.9 of a bay and touch standards
    (real contact ≤ 1.5 $P_W$, or ≤ 4.5 $P_W$ when a pipe trace continues).
 
-6. **Deck detection.** Decks define the levels. A pixel is wood if
-   $$a' \ge 7, \qquad b' \ge -10, \qquad C \ge 9, \qquad h = \operatorname{atan2}(b', a') \le 50^\circ$$
+6. **Deck detection.** Decks define the levels. A pixel is wood if all four conditions hold (CIELAB, $a' = a - 128$, $b' = b - 128$):
+   - $a' \geq 7$ (reddish),
+   - $b' \geq -10$ (not blue, rejects sky),
+   - $C \geq 9$ (saturated enough),
+   - hue $h = \mathrm{atan2}(b', a') \leq 50°$ (red–brown, rejects yellow and orange).
+   
    In every bay the mask is sampled along two vertical lines (35 % and 65 % of the bay width).
    Continuous wood strips no thicker than $0.05\,S$ are deck candidates. Candidates at similar
    height (tolerance $0.03\,S$) in at least two bays form a deck $D_k$. A deck is confirmed only
