@@ -1,43 +1,55 @@
 # ScaffoldFind
 
-## Running the analysis on a folder (PC)
+## Analiza folderu ze zdjęciami (PC)
 
-Requirements: Python 3.9 and the packages from `requirements.txt`:
+Wymagania: Python 3.9 oraz pakiety z pliku `requirements.txt`:
 
 ```
 pip install -r requirements.txt
 ```
 
-Analyse all images in a folder:
+Analiza wszystkich zdjęć z folderu:
 
 ```
-python analizuj_folder.py --wejscie photos/ --wyjscie results/
+python analizuj_folder.py --wejscie zdjecia/ --wyjscie wyniki/
 ```
 
-For every input image a separate result is written:
+Dla każdego zdjęcia wejściowego zapisywany jest osobny wynik:
 
 ```
-photos/building01.jpg  →  results/building01.json   (detection + inspection result)
-                          results/building01.jpg    (image with the result drawn)
+zdjecia/budynek01.jpg  →  wyniki/budynek01.json   (wynik detekcji i inspekcji)
+                          wyniki/budynek01.jpg    (zdjęcie z naniesionym wynikiem)
 ```
 
-plus `results/podsumowanie.csv` with one row per image. Options: `--tryb zgodny` (inspection in
-compatible mode instead of the default strict mode), `--bez-obrazow` (JSON files only).
+Dodatkowo powstaje plik `wyniki/podsumowanie.csv`, w którym każde zdjęcie ma jeden wiersz.
 
-### JSON format
+Opcje:
+- `--tryb zgodny`: inspekcja w trybie zgodnym zamiast domyślnego trybu ścisłego;
+- `--bez-obrazow`: zapisywane są tylko pliki JSON.
 
-All coordinates are in pixels of the input image (after EXIF orientation).
+Pliki `scaffold_v4.py` i `inspekcja.py` muszą leżeć w tym samym folderze co skrypt.
 
-| Field | Meaning |
+### Format pliku JSON
+
+Wszystkie współrzędne są podane w pikselach zdjęcia wejściowego, po uwzględnieniu orientacji zapisanej w EXIF.
+
+| Pole | Znaczenie |
 |---|---|
-| `zdjecie`, `rozmiar`, `obrot` | file name, `[width, height]`, rotation applied for a sideways photo (0/90/270) |
-| `wersja_modelu`, `tryb_inspekcji` | model version and inspection mode |
-| `struktura` | `true` if the scaffold structure was found (otherwise inspection is not performed) |
-| `liczba_poziomow` | number of detected levels (decks) |
-| `wezly` | joints: `x`, `y`, `zaobserwowany` (true = visible contact, false = inferred) |
-| `slupki`, `barierki`, `pomosty` | standards, guardrails, decks as segments `[x1, y1, x2, y2]` |
-| `inspekcja.braki` | missing elements: `typ` (`BRAK BARIERKI` / `BRAK DESKI OCHRONNEJ`), `rzad` (`glowna` / `posrednia`), `poziom`, `przeslo` (numbered from the bottom / left), `linia`, `w_bloku` |
-| `czas_s` | analysis time in seconds |
+| `zdjecie`, `rozmiar`, `obrot` | nazwa pliku, `[szerokość, wysokość]`, obrót zastosowany dla zdjęcia zrobionego bokiem (0/90/270) |
+| `wersja_modelu`, `tryb_inspekcji` | wersja modelu i tryb inspekcji |
+| `struktura` | `true`, jeśli wykryto strukturę rusztowania; w przeciwnym razie inspekcja nie jest wykonywana |
+| `liczba_poziomow` | liczba wykrytych poziomów (pomostów) |
+| `wezly` | węzły: `x`, `y`, `zaobserwowany` (`true` – widoczny styk, `false` – węzeł wywnioskowany) |
+| `slupki`, `barierki`, `pomosty` | słupki, barierki i pomosty jako odcinki `[x1, y1, x2, y2]` |
+| `inspekcja.braki` | brakujące elementy (opis pól niżej) |
+| `czas_s` | czas analizy w sekundach |
+
+Każdy brak w `inspekcja.braki` ma pola:
+- `typ`: `BRAK BARIERKI` albo `BRAK DESKI OCHRONNEJ`;
+- `rzad`: `glowna` albo `posrednia`;
+- `poziom`, `przeslo`: numerowane od dołu i od lewej;
+- `linia`;
+- `w_bloku`.
 
 ## Uruchomienie aplikacji (Android)
    
