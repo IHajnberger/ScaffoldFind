@@ -5,10 +5,30 @@
 2. [Analiza folderu ze zdjęciami (PC)](#analiza-folderu-ze-zdjęciami-pc)
    - [Format pliku JSON](#format-pliku-json)
 3. [Uruchomienie aplikacji Android](#uruchomienie-aplikacji-android)
-4. [Opis metody (eng)](#opis-metody)
+4. [Opis metody](#opis-metody)
    - [Pipeline (10 steps)](#pipeline-10-steps)
    - [Parametry](#parametry)
+5. [Method](#method)
+   - [Potok przetwarzania (10 kroków)](#potok-przetwarzania-10-kroków)
+   - [Parametry](#parametry)
 
+## Opis projektu
+
+**ScaffoldFind** to system do identyfikacji wybranych nieprawidłowości rusztowań budowlanych na podstawie
+pojedynczego zdjęcia elewacji. Powstał w ramach pracy inżynierskiej „Identyfikacja wybranych
+nieprawidłowości rusztowań budowlanych” (Politechnika Wrocławska).
+
+System składa się z dwóch części:
+
+1. **Model detekcji** (`main.py`) – klasyczny algorytm przetwarzania obrazu, bez sieci neuronowych.
+   Odnajduje słupki, barierki, pomosty i węzły rusztowania, a z nich odtwarza siatkę przęseł i poziomów.
+2. **Moduł inspekcji** (`inspekcja.py`) – na podstawie wykrytej struktury sprawdza każde pole
+   (przęsło × poziom) i zgłasza dwa rodzaje braków: **brak barierki** oraz **brak deski krawężnikowej**.
+
+Oba moduły działają na komputerze (`analizuj_folder.py` – analiza całego folderu, wynik JSON dla każdego
+zdjęcia) oraz w aplikacji na Androida, która działa w pełni offline (Chaquopy).
+
+Kod w tym repozytorium jest zamrożony w wersji użytej w pracy.
 
 ## Analiza folderu ze zdjęciami (PC)
 
@@ -111,7 +131,179 @@ Kod Pythona znajduje się w `app/src/main/python/`:
 | `Dependency ... requires compileSdk 37` / `requires AGP 9.1` | Biblioteka AndroidX została zaktualizowana. Cofnij `coreKtx` do `1.17.0` (oraz ewentualnie activity / lifecycle / Compose BOM do wersji sprzed aktualizacji). |
 | `Inconsistent JVM-target compatibility (11) and (21)` | W `app/build.gradle.kts` ustaw `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_11) } }`, tak samo jak `compileOptions` w bloku `android`. |
 | Chaquopy nie znajduje Pythona | Zainstaluj Python 3.9 i dodaj go do `PATH` albo wskaż go w `chaquopy { defaultConfig { buildPython("ścieżka/do/python3.9") } }`. |
-   
+
+## Opis metody
+
+### Oznaczenia
+
+- $S = 1600$ px – długość dłuższego boku obrazu po przeskalowaniu,
+- $P_W = 0{,}0045\,S \approx 7{,}2$ px – przybliżona szerokość rury na obrazie; od niej zależą wszystkie tolerancje,
+- $L, a, b$ – kanały przestrzeni barw CIELAB (OpenCV, zakres 0–255); $a^{\ast} = a - 128$, $b^{\ast} = b - 128$,
+- $p_{99,5}$ – 99,5. percentyl odpowiedzi filtra na danym obrazie.
+
+### Potok przetwarzania (10 kroków)
+
+**1. Wczytanie i orientacja.** Obraz jest obracany zgodnie ze znacznikiem EXIF i skalowany tak, aby dłuższy
+bok miał $S$ pikseli. Orientację sprawdza się po deskach pomostów, które zawsze są poziome: na kopii
+800 px zlicza się cienkie pasy w kolorze drewna. Jeśli pasów pionowych $N_V$ jest wyraźnie więcej niż
+poziomych $N_H$, obraz jest obracany o 90°:
+
+```math
+N_V > 2\,N_H \quad \text{oraz} \quad N_V > 500
+```
+
+**2. Przygotowanie kanału jasności.** Rury rusztowania są ocynkowane, czyli prawie bezbarwne. Gdy tło jest
+mocno kolorowe (mediana chromy $> 15$), zamiast samej jasności używana jest mapa achromatyczna, która
+wygasza kolorowe piksele:
+
+```math
+C = \sqrt{(a^{\ast})^2 + (b^{\ast})^2}
+```
+
+```math
+A = L \cdot \max\left(0,\; 1 - \frac{C}{18}\right)
+```
+
+Następnie stosowana jest lokalna normalizacja kontrastu, która wyrównuje rury w cieniu i na jasnej ścianie.
+$G_\sigma$ oznacza rozmycie Gaussa o odchyleniu $\sigma$, a $I$ kanał wejściowy:
+
+```math
+D = I - G_{10} \ast I
+```
+
+```math
+\sigma_{\mathrm{lok}} = \sqrt{G_{25} \ast D^2}
+```
+
+```math
+N = \frac{D}{\max\left(\sigma_{\mathrm{lok}},\; 0{,}35 \cdot \mathrm{med}(\sigma_{\mathrm{lok}})\right)}
+```
+
+Dolne ograniczenie $0{,}35 \cdot \mathrm{med}$ zapobiega wzmacnianiu szumu w płaskich obszarach (np. niebo).
+
+**3. Filtry kierunkowe.** Rury mają postać jasnych lub ciemnych wąskich pasów (grzbietów). Obraz $N$ jest
+filtrowany zestawem jąder liniowych o profilu „kapelusza meksykańskiego” w poprzek linii, dla kątów
+76°–104° (słupki) i −10°–10° (rygle), co 2°, przy dwóch szerokościach $\sigma = 1{,}5$ i $2{,}4$.
+Odpowiedź w punkcie to maksimum po kierunkach:
+
+```math
+R(x, y) = \max_{\theta}\, \left| K_\theta \ast N \right|(x, y)
+```
+
+**4. Progowanie z histerezą i odcinki.** Piksele z $R \geq 0{,}45\,p_{99,5}$ są pewne, a piksele z
+$R \geq 0{,}22\,p_{99,5}$ są przyjmowane tylko wtedy, gdy łączą się z pewnymi. Z otrzymanej maski
+wyznaczane są odcinki pionowe i poziome, a odcinki współliniowe są scalane.
+
+**5. Punkty zbiegu i rektyfikacja.** Algorytm RANSAC (400 iteracji) wyznacza punkt zbiegu słupków i punkt
+zbiegu rygli. Na ich podstawie obraz jest prostowany do układu $(s, t)$, w którym słupki są pionowe,
+a rygle poziome. Dalsze kroki działają w tym układzie.
+
+**6. Pomosty.** Deski pomostów rozpoznawane są po kolorze drewna:
+
+```math
+a^{\ast} \geq 7, \qquad b^{\ast} \geq -10, \qquad C \geq 9, \qquad \mathrm{atan2}(b^{\ast}, a^{\ast}) \leq 50^{\circ}
+```
+
+Pomost to poziomy pas takiego koloru o grubości $\leq 0{,}05\,S$, próbkowany na liniach 35% i 65%
+szerokości przęsła (dopuszczalna luka 32 px). Pasy na zbliżonej wysokości ($\pm 0{,}03\,S$) obejmujące
+co najmniej 2 przęsła tworzą jeden poziom.
+
+**7. Krata słupków.** Spośród kandydatów na słupki wybierany jest ciąg o możliwie regularnym rozstawie
+(programowanie dynamiczne). Waga kandydata $i$ zależy od jego siły $q_i$ i liczby poziomów $x_i$, przez
+które przechodzi ($K$ – liczba poziomów):
+
+```math
+w_i = 0{,}6\,\frac{q_i}{q_{\max}} + 1{,}2\,\frac{x_i}{K} - 1
+```
+
+Maksymalizowana jest funkcja
+
+```math
+J = \sum_i w_i \;-\; 2 \sum_j \Delta_j
+```
+
+gdzie $\Delta_j$ to względna zmiana szerokości sąsiednich przęseł. Zmiana większa niż 0,45 jest niedozwolona,
+za pominięcie słupka (podwójne przęsło) dodawana jest kara 0,8, a przęsła węższe niż 0,6 lub szersze niż 1,5
+typowej szerokości są odrzucane.
+
+**8. Barierki.** Nad każdym pomostem szukane są dwie barierki w oknach wynikających z normy (0,5 m i 1,0 m
+nad deską przy poziomie 2 m):
+
+```math
+t_{\mathrm{barierka}} = t_{\mathrm{pomost}} - r \cdot h_{\mathrm{poz}}, \qquad r \in \{0{,}25;\; 0{,}50\}, \qquad \text{okno } \pm 0{,}12\,h_{\mathrm{poz}}
+```
+
+Barierka jest przyjęta w przęśle, gdy dowód rury pokrywa co najmniej 50% jego szerokości (w przedziale
+0,1–0,9 przęsła, w pasie $\pm P_W$).
+
+**9. Węzły i bloki.** Węzeł powstaje w miejscu styku słupka z barierką lub pomostem (tolerancja
+$1{,}5\,P_W$). Węzły widoczne na obrazie oznaczane są jako **zaobserwowane**, a uzupełnione z regularności
+struktury jako **wywnioskowane**. Dwa węzły nie mogą leżeć bliżej niż $d_{\min} = 3\,P_W$; z dwóch bliskich
+pozostaje węzeł zaobserwowany. Kompletne pole (pomost i dwie barierki nad nim w jednym przęśle) tworzy
+**blok**. Bloki muszą się powtarzać: gdy w rzędzie jest ich najwięcej $n_{\max} \geq 3$, przyjmowane są tylko
+rzędy z co najmniej $\max(2,\; 0{,}3\,n_{\max})$ blokami.
+
+**10. Kontrola wyniku.** Jeśli mniej niż 60% węzłów jest zaobserwowanych, analiza jest powtarzana
+z szerszym zakresem kątów rygli (zdjęcia robione pod kątem). Gdy struktury nie da się odtworzyć, model
+przechodzi w tryb awaryjny i zwraca tylko wykryte przecięcia rur, bez inspekcji.
+
+### Parametry
+
+| Parametr | Wartość | Jednostka |
+|---|---|---|
+| dłuższy bok obrazu | 1600 | px ($S$) |
+| szerokość rury | 0,0045 | $S$ ($P_W \approx 7{,}2$ px) |
+| tolerancja styku słupek–rygiel | 1,5 | $P_W$ |
+| minimalna odległość węzłów | 3 | $P_W$ |
+| pas sprawdzania barierki | ±1 | $P_W$ |
+| maks. grubość pasa deski | 0,05 | $S$ |
+| grupowanie pasów desek w poziom | 0,03 | $S$ |
+| kąty filtrów: słupki / rygle | 76–104 / −10–10, co 2 | ° |
+| szerokość filtra | 1,5; 2,4 | px |
+| progi histerezy | 0,22 / 0,45 | $p_{99,5}$ |
+| okna barierek | 0,25 i 0,50 (±0,12) | $h_{\mathrm{poz}}$ |
+| maks. zmiana szerokości przęsła | 0,45 | – |
+| dopuszczalne przęsło | 0,6–1,5 | typowa szerokość |
+| próg ponownej analizy | 60 | % węzłów zaobserwowanych |
+
+### Reguły inspekcji
+
+Inspekcja dzieli prostokąt obejmujący wykryte bloki na pola (przęsło × poziom). Dla każdego pola model
+detekcji zapisuje, czy pole jest blokiem, pokrycie pomostu dowodem koloru (`deck_ev`) oraz pokrycie każdej z dwóch barierek
+dowodem rury (`rails_ev`). Domyślny jest **tryb ścisły**: element narysowany przez model, ale bez
+wystarczającego dowodu w obrazie, jest zgłaszany jako brak.
+
+```text
+dla każdego poziomu:
+    poziom_pewny = (co najmniej 50% pól ma deck_ev >= 0.5)
+
+    dla każdego pola (przęsło, poziom):
+        # pomost
+        jeśli poziom_pewny:  deska_widoczna = deck_ev >= 0.5
+        w przeciwnym razie:  deska_widoczna = pomost wykryty przez model
+
+        jeśli nie deska_widoczna:
+            zgłoś BRAK DESKI OCHRONNEJ (poziom, przęsło)
+
+        # barierki (główna i pośrednia)
+        dla każdej barierki j z c = rails_ev[j]:
+            mediana = mediana rails_ev[j] w pozostałych polach poziomu
+            barierka_widoczna = c >= 0.5 i nie (c < 0.8 i mediana >= 0.95)
+            jeśli nie barierka_widoczna:
+                zgłoś BRAK BARIERKI (rząd j, poziom, przęsło)
+
+wynik = "OK" jeśli brak zgłoszeń, w przeciwnym razie "NIEPRAWIDŁOWOŚCI"
+```
+
+Warunek z medianą wychwytuje barierkę wyraźnie słabszą niż pozostałe na tym samym poziomie: jeśli
+w sąsiednich przęsłach barierka jest widoczna prawie na całej długości, pokrycie poniżej 80% oznacza
+najpewniej brak. Element zgłoszony jako brak jest usuwany z rysunku detekcji i oznaczany linią
+przerywaną (magenta – barierka, cyjan – deska).
+
+W **trybie zgodnym** (`--tryb zgodny`) liczy się to, co narysował model detekcji, łącznie z elementami
+uzupełnionymi w miejscach zasłoniętych. Braki są zgłaszane w polach, które nie są blokami, oraz w bloku
+z pomostem i tylko jedną barierką.
+
 ## Method
 
 The system has two parts: a **classical detection model** (no neural networks, no training data)
