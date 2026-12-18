@@ -57,7 +57,7 @@ Opcje:
 - `--tryb zgodny`: inspekcja w trybie zgodnym zamiast domyślnego trybu ścisłego;
 - `--bez-obrazow`: zapisywane są tylko pliki JSON.
 
-Pliki `scaffold_v4.py` i `inspekcja.py` muszą leżeć w tym samym folderze co skrypt.
+Pliki `main.py` i `inspekcja.py` muszą leżeć w tym samym folderze co skrypt.
 
 ### Format pliku JSON
 
