@@ -1,4 +1,14 @@
 # ScaffoldFind
+## Spis treści
+
+1. [Opis projektu](#opis-projektu)
+2. [Uruchomienie aplikacji Android](#uruchomienie-aplikacji-android)
+3. [Analiza folderu ze zdjęciami (PC)](#analiza-folderu-ze-zdjęciami-pc)
+   - [Format pliku JSON](#format-pliku-json)
+4. [Opis metody](#opis-metody)
+   - [Pipeline (10 steps)](#pipeline-10-steps)
+   - [Parametry](#parametry)
+5. [Wersja kodu z pracy](#wersja-kodu-z-pracy)
 
 ## Analiza folderu ze zdjęciami (PC)
 
