@@ -6,11 +6,11 @@
    - [Format pliku JSON](#format-pliku-json)
 3. [Uruchomienie aplikacji Android](#uruchomienie-aplikacji-android)
 4. [Opis metody](#opis-metody)
-   - [Pipeline (10 steps)](#pipeline-10-steps)
-   - [Parametry](#parametry)
-5. [Method](#method)
    - [Potok przetwarzania (10 kroków)](#potok-przetwarzania-10-kroków)
    - [Parametry](#parametry)
+5. [Method](#method)
+   - [Pipeline (10 steps)](#pipeline-10-steps)
+   - [Parameters](#parameters)
 
 ## Opis projektu
 
